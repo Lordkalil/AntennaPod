@@ -1,0 +1,62 @@
+# Build APK original — AntennaPod (código original, sem modificações)
+#
+# Como usar:
+#   1. Envie este arquivo para .github/workflows/build-apk-original.yml
+#      no fork Lordkalil/AntennaPod (branch develop).
+#   2. No GitHub: Actions > "Build APK original" > Run workflow > Run workflow.
+#   3. Baixe o artefato "AntennaPod-original-free-debug-apk".
+#
+# Fonte do comando: o workflow oficial .github/workflows/checks.yml do
+# próprio AntennaPod usa JDK 21 Temurin e "./gradlew assemblePlayDebug",
+# gerando app/build/outputs/apk/play/debug/app-play-debug.apk.
+# Aqui usamos o flavor FREE (variante do F-Droid, sem serviços do Google
+# Play) com o mesmo padrão: ./gradlew assembleFreeDebug.
+# compileSdk/targetSdk 36 (common.gradle), Java 21.
+name: Build APK original
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build AntennaPod Free Debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK (API 36)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew || true
+
+      - name: Configure parallel build
+        run: echo "org.gradle.parallel=true" >> local.properties
+
+      - name: Build Free Debug APK
+        run: ./gradlew assembleFreeDebug --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntennaPod-original-free-debug-apk
+          path: app/build/outputs/apk/free/debug/app-free-debug.apk
+          if-no-files-found: error
+          retention-days: 30
